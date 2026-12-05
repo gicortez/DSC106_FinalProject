@@ -20,22 +20,26 @@
   <p class="authors">By Christopher Nguyen, Athena Lin, Gian Cortez, and Mac Dang (DSC 106)</p>
   <nav aria-label="Sections">
     <a href="#atlas">Atlas</a>
+    <a href="#near">Near you</a>
     <a href="#energy">Energy</a>
     <a href="#atmosphere">Atmosphere</a>
     <a href="#missing">Missing data</a>
+    <a href="#takeaway">Takeaway</a>
+    <a href="#video" id="nav-video" hidden>Demo video</a>
     <a href="#data">Data and methods</a>
-    <a href="#writeup">Prototype writeup</a>
   </nav>
 </header>
 
 <main>
 <section id="intro">
-  <p>A fireball is a very bright meteor. NASA's Center for Near Earth Object Studies keeps a list of them that was detected by U.S. government sensors. We used a snapshot of that list with 1,050 events from 1988 to 2025 to look at where fireballs are detected, how much energy they release, and what the data leaves out.</p>
+  <p class="hook">On February 15, 2013, a fireball reached peak brightness over Chelyabinsk, Russia, with an estimated <span id="hook-energy">441</span> kilotons of TNT of energy. Was that a freak event, or does the sky do this all the time?</p>
+  <p>A fireball is a very bright meteor. NASA's Center for Near Earth Object Studies keeps a list of the ones detected by U.S. government sensors. We used a snapshot of that list with 1,050 events from 1988 to 2025 to see how unusual Chelyabinsk was, where fireballs are detected, and what the list leaves out.</p>
+  <p class="note">Every chart on this page is interactive. Hover over or focus a mark for its details, and use the controls under each chart.</p>
 </section>
 
 <section id="atlas" aria-labelledby="atlas-title">
   <h2 id="atlas-title">Where fireballs were detected</h2>
-  <p>Each dot is the place where a fireball was brightest. Drag the globe to rotate it, or switch to the world map to see every event at once. Click a dot to see its details. The color of a dot is the estimated energy of the event.</p>
+  <p>Fireballs are not rare curiosities, and they are not limited to one part of the world. Each dot is the place where a fireball was brightest. Drag the globe to rotate it, or switch to the world map to see every event at once. Click a dot to see its details. Chelyabinsk starts out circled in red.</p>
 
   <div class="controls">
     <fieldset>
@@ -58,9 +62,10 @@
   </div>
 
   <div class="legend">
-    <span>Estimated energy (kt of TNT)</span>
+    <span>Estimated energy (kt of TNT): color and dot area</span>
     <div class="legend-bar" id="legend-bar"></div>
     <div class="legend-labels"><span style="left:0%">0.01</span><span style="left:42.6%">1</span><span style="left:85.1%">100</span></div>
+    <div id="size-key" aria-hidden="true"></div>
   </div>
 
   <div class="time-controls">
@@ -84,9 +89,29 @@
   </div>
 </section>
 
+<section id="near" aria-labelledby="near-title">
+  <h2 id="near-title">Is there one near you?</h2>
+  <p>Pick a city, or click anywhere on the map, then change the distance. We count the fireballs in the record that were brightest inside that circle.</p>
+
+  <div class="controls">
+    <label>Place
+      <select id="near-place"></select>
+    </label>
+    <button id="near-chely" type="button">Try Chelyabinsk</button>
+  </div>
+  <div class="threshold">
+    <label for="near-radius">Distance: <output id="near-radius-value" for="near-radius">1,000 km</output></label>
+    <input type="range" id="near-radius" min="250" max="3000" step="50" value="1000">
+  </div>
+  <div id="near-map" class="chart" role="group" aria-label="World map with a circle around the chosen place. Fireballs inside the circle are colored and sized by energy. Click the map to choose a different place."></div>
+  <p id="near-text" aria-live="polite"></p>
+  <p class="note" id="near-compare"></p>
+  <p class="note">The record comes from U.S. government sensors, sensor coverage is uneven, and many events have no location. A count here, or a difference from an even spread, is not a measure of risk. Hover over or focus a dot inside the circle for details.</p>
+</section>
+
 <section id="energy" aria-labelledby="energy-title">
-  <h2 id="energy-title">Most fireballs are small</h2>
-  <p><span id="small-share">89%</span> of the events in the record release less than 1 kiloton (kt) of estimated energy, but a few are much bigger. The largest event, Chelyabinsk, is <span id="largest-share">37%</span> of the total energy in the record.</p>
+  <h2 id="energy-title">But most fireballs are small</h2>
+  <p><span id="small-share">89%</span> of the events in the record release less than 1 kiloton (kt) of estimated energy, but a few are much bigger. The largest event, Chelyabinsk, is <span id="largest-share">37%</span> of the total energy in the record. Move the threshold below to see how a handful of events add up.</p>
 
   <h3>Number of events by estimated energy</h3>
   <div id="histogram" class="chart" role="group" aria-label="Histogram of estimated energy on a logarithmic horizontal axis"></div>
@@ -145,16 +170,36 @@
   <p class="grid-legend" id="grid-legend"></p>
   <p id="missing-text"></p>
 
-  <h3>Reported fireballs per year</h3>
-  <div id="annual" class="chart" role="group" aria-label="Bar chart of the number of reported fireballs per year"></div>
+  <h3>Fireballs per year</h3>
+  <fieldset class="inline">
+    <legend>Show</legend>
+    <label><input type="radio" name="annual-mode" value="count" checked> Number of events</label>
+    <label><input type="radio" name="annual-mode" value="energy"> Total estimated energy</label>
+  </fieldset>
+  <div id="annual" class="chart" role="group" aria-label="Bar chart of reported fireballs per year"></div>
+  <p id="annual-text" aria-live="polite"></p>
   <p class="note">The number of reports depends on reporting and sensor coverage, so this chart cannot tell us if the real rate changed. The red bar is 2013, the year of the Chelyabinsk event. 1988 starts in April. <a href="downloads/figures/02-yearly-record.svg">Static version (SVG)</a></p>
 
   <h3>Northern and southern hemispheres</h3>
   <div id="hemispheres" class="chart" role="group" aria-label="Bar chart comparing the number of located events in the northern and southern hemispheres"></div>
   <p class="note">The two hemispheres have the same surface area, but a difference in reported counts does not mean one has more risk. Events at exactly 0° latitude are shown separately. <a href="downloads/figures/05-hemispheres.svg">Static version (SVG)</a></p>
 
-  <h3>Takeaway</h3>
-  <p>Fireballs are detected all over the planet, and a few large events make up much of the energy. The record is also incomplete. We can describe what was reported, but we can't use it to estimate the real rate of fireballs or where they are most likely to happen.</p>
+</section>
+
+<section id="takeaway" aria-labelledby="takeaway-title">
+  <h2 id="takeaway-title">So was Chelyabinsk a freak event?</h2>
+  <p>In one way, yes. The next largest event in this record has about one ninth of its energy. On its own, Chelyabinsk is <strong id="tk-largest">37%</strong> of all the energy, and the five largest events together are <strong id="tk-top5">48%</strong>.</p>
+  <p>In another way, no. Small fireballs are routine: <strong id="tk-small">89%</strong> of events release less than 1 kt. The number of reports per year stays roughly steady, but the total energy jumps in 2013 because of one event.</p>
+  <p>The record also has holes. <strong id="tk-noloc">18%</strong> of events have no location and <strong id="tk-noalt">45%</strong> have no altitude, and NASA says the list only has the brightest fireballs.</p>
+  <p><strong>The takeaway is how lopsided the record is.</strong> A few giant events decide the totals, so an average fireball tells you almost nothing about how much energy shows up in a year, and one event can change every total. We can describe what was reported, but we can't use this list to estimate the real rate of fireballs or where they are most likely to happen.</p>
+  <p class="note">The charts show this from three sides. The threshold slider shows that the <span id="tk-count">118</span> events at or above 1 kt hold <span id="tk-share">81%</span> of the energy. The yearly chart shows steady counts but one huge spike in energy. The circle around a place usually has one event that holds a big share of the energy nearby.</p>
+</section>
+
+<section id="video" aria-labelledby="video-title" hidden>
+  <h2 id="video-title">Demo video</h2>
+  <p>A two-minute walkthrough of this page.</p>
+  <div class="video"><iframe id="video-frame" title="Demo video for The Sky Is Falling" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
+  <p class="note"><a id="video-link" href="#" target="_blank" rel="noopener">Watch on YouTube</a></p>
 </section>
 
 <section id="data" aria-labelledby="data-title">
@@ -162,7 +207,7 @@
   <ul>
     <li><strong>Source:</strong> NASA/JPL CNEOS Fireball Data API (version 1.2). We saved one snapshot on November 11, 2026, with events up to December 31, 2025. It has 1,050 events. <a href="https://cneos.jpl.nasa.gov/fireballs/intro.html" target="_blank" rel="noopener">NASA's fireball introduction</a> and <a href="https://ssd-api.jpl.nasa.gov/doc/fireball.html" target="_blank" rel="noopener">API documentation</a>.</li>
     <li><strong>Measurements:</strong> Times are in UTC. Latitude, longitude, and altitude are for the moment of peak brightness. Energy is NASA's approximate impact energy in kilotons of TNT. None of the charts estimate ground damage.</li>
-    <li><strong>Our choices:</strong> Missing values stay missing. All 1,050 events are in the energy and yearly charts, 864 events with a location are in the maps and hemisphere chart, and 578 events with an altitude are in the scatterplot. The controls in the atlas only change the atlas. The map outlines come from Natural Earth and the charts are made with D3.js.</li>
+    <li><strong>Our choices:</strong> Missing values stay missing. All 1,050 events are in the energy and yearly charts, 864 events with a location are in the maps and hemisphere chart, and 578 events with an altitude are in the scatterplot. The controls in the atlas only change the atlas, and the "near you" map uses all 864 located events. The map outlines come from Natural Earth and the charts are made with D3.js.</li>
     <li><strong>Downloads:</strong>
       <a href="downloads/fireballs.csv" download>cleaned data (CSV)</a>,
       <a href="downloads/nasa-fireballs-original.json" download>original API response</a>,
@@ -177,18 +222,10 @@
     <summary>Data dictionary</summary>
     <p>The CSV has 12 columns: an event ID, the UTC date, the year, estimated impact energy (kt), radiated energy (10^10 J), signed latitude and longitude (degrees), altitude (km), velocity (km/s), and three velocity components (km/s). The ID and year are columns we made. The other columns come straight from the API, except that we used the N/S and E/W columns to make latitude and longitude negative where needed. We did not fill in or remove any values.</p>
     <p>Energy shares add up the estimated energy of every event in the snapshot. The histogram uses equal-width bins on a log scale. The scatterplot's energy axis is also logarithmic, and the ranking chart is linear. The hemisphere chart counts latitudes above 0 as northern and below 0 as southern. The globe hides the far side of the Earth, so use the world map to see every located event at once.</p>
+    <p>The "near you" circle counts located events whose peak-brightness position is within the chosen great-circle distance of the place, using an Earth radius of 6,371 km. The share of Earth's surface covered by a circle is (1 - cos(d / R)) / 2, where d is the distance and R is the radius, and the "even spread" count is that share times the number of located events. Dot area on the maps is proportional to estimated energy, with a minimum size so small events stay visible.</p>
     <p>NASA notes that the list is not complete and only has the brightest fireballs. Reporting, sensor coverage, which measurements are available, and revisions to old events can all change what we see. We do not estimate a global rate, a land and ocean split, or any link between altitude and energy. The place names for Chelyabinsk, the Bering Sea, and Sulawesi were added by us.</p>
     <p><a href="https://cneos.jpl.nasa.gov/fireballs/notes.html" target="_blank" rel="noopener">NASA revision notes</a> and <a href="downloads/attributions.txt" download>attributions and licenses</a>.</p>
   </details>
-</section>
-<section id="writeup" aria-labelledby="writeup-title">
-  <h2 id="writeup-title">Writeup</h2>
-
-  <h3>What we have done so far:</h3>
-  <p>We picked the NASA/JPL CNEOS fireball dataset and saved one snapshot of it with 1,050 events from 1988 to 2025. Christopher and Mac researched the dataset and cleaned it into a CSV, and Athena and Gian checked the cleaning and made the six static figures for the proposal. We worked together on the D3 page, which has a globe and world map of the 864 events with a location, an energy histogram, the five largest events, and an altitude scatterplot, plus interactions like rotating the globe, a timeline slider, and a threshold slider. Because the repo is on Gian's GitHub account, he committed the files and turned on GitHub Pages, but we all went through the changes together before publishing. All four of us tested and debugged the page and worked on the text and README. The page goes from where fireballs are detected, to how big they are, to what the data leaves out.</p>
-
-  <h3>What will be the most challenging part of our project to design and why:</h3>
-  <p>The hardest part will be making the page a story and not just a pile of charts. A lot of the data is missing, since 186 events have no location and 472 have no altitude, so we have to show that clearly without it looking like a bug. Energy ranges from about 0.01 kt to 441 kt, so we need a log scale, and we have to explain it so readers get it quickly. Chelyabinsk is so much bigger than everything else that it makes the other events look tiny, so we added a toggle to remove it. The globe was also tricky technically, because it has to stay smooth while rotating with hundreds of dots and still show tooltips on hover. Our next step is linking the charts so a choice in one view updates the others, which will take the most time, and with four people in one repo we also have to be careful about who edits which file.</p>
 </section>
 </main>
 

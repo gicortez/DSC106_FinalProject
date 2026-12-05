@@ -39,6 +39,7 @@ nav a { margin-right: 16px; }
 
 section { padding: 36px 0 8px; border-top: 1px solid #ddd; }
 #intro { border-top: 0; padding-top: 12px; }
+.hook { font-size: 1.3rem; line-height: 1.45; margin-bottom: 18px; }
 
 .note { font-size: 0.9rem; color: var(--muted); }
 
@@ -77,6 +78,9 @@ input[type=radio], input[type=checkbox] { accent-color: var(--blue); }
 .legend-labels { position: relative; height: 18px; }
 .legend-labels span { position: absolute; transform: translateX(-50%); }
 .legend-labels span:first-child { transform: none; }
+#size-key { margin-top: 4px; }
+#size-key svg { display: block; overflow: visible; }
+.size-label { font-size: 12px; fill: #555; }
 
 .time-controls { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 10px; align-items: center; }
 .time-controls label { grid-column: 1 / -1; }
@@ -96,6 +100,7 @@ input[type=radio], input[type=checkbox] { accent-color: var(--blue); }
 .chart .grid .domain { display: none; }
 .chart .axis-title { fill: #222; }
 .chart .annotation { fill: var(--red); }
+.chart .annotation.note-dark { fill: #222; }
 
 .threshold { margin-top: 8px; }
 
@@ -112,6 +117,15 @@ input[type=radio], input[type=checkbox] { accent-color: var(--blue); }
 .grid-legend i:first-child { margin-left: 0; }
 .grid-legend .have { background: var(--blue); }
 .grid-legend .none { background: var(--gray); }
+
+/* near you map */
+.near-circle { fill: rgba(192, 57, 43, 0.08); stroke: var(--red); stroke-width: 1.5; stroke-dasharray: 5 3; pointer-events: none; }
+.near-pin circle:first-child { fill: var(--red); stroke: #fff; stroke-width: 1.5; }
+#near-text { margin-top: 12px; }
+
+/* demo video */
+.video { position: relative; padding-top: 56.25%; background: #000; }
+.video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 
 /* data section */
 #data ul { padding-left: 20px; }
