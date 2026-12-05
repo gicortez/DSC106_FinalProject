@@ -58,6 +58,7 @@ let filtered = [];        // located events that pass the atlas controls
 let landShape, borderShape;
 let selected = null;
 let totalEnergy = 0;
+let dotRadius = () => 3;  // set once the data loads: dot area follows estimated energy
 
 let mode = 'globe';       // 'globe' or 'map'
 let rotation = [-32, -20, 0];
@@ -192,10 +193,10 @@ function drawAtlas() {
     if (mode === 'globe' && d3.geoDistance([e.lon, e.lat], center) > Math.PI / 2 - 0.015) continue;
     const p = projection([e.lon, e.lat]);
     if (!p) continue;
-    points.push({ e: e, x: p[0], y: p[1] });
+    points.push({ e: e, x: p[0], y: p[1], r: dotRadius(e.energy) });
 
     ctx.beginPath();
-    ctx.arc(p[0], p[1], 3, 0, Math.PI * 2);
+    ctx.arc(p[0], p[1], dotRadius(e.energy), 0, Math.PI * 2);
     ctx.fillStyle = energyColor(e.energy);
     ctx.fill();
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
@@ -208,7 +209,7 @@ function drawAtlas() {
     const s = points.find(p => p.e.id === selected.id);
     if (s) {
       ctx.beginPath();
-      ctx.arc(s.x, s.y, 8, 0, Math.PI * 2);
+      ctx.arc(s.x, s.y, s.r + 4, 0, Math.PI * 2);
       ctx.strokeStyle = RED;
       ctx.lineWidth = 2;
       ctx.stroke();
@@ -216,9 +217,9 @@ function drawAtlas() {
       const label = eventName(selected);
       ctx.font = '13px system-ui, sans-serif';
       const textWidth = ctx.measureText(label).width;
-      let lx = s.x + 14;
-      if (lx + textWidth > canvasWidth - 8) lx = s.x - textWidth - 14;
-      const ly = s.y - 12;
+      let lx = s.x + s.r + 10;
+      if (lx + textWidth > canvasWidth - 8) lx = s.x - textWidth - s.r - 10;
+      const ly = s.y - s.r - 6;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
       ctx.fillRect(lx - 3, ly - 13, textWidth + 6, 18);
       ctx.fillStyle = '#222';
@@ -383,7 +384,7 @@ function setupAtlas() {
     for (const p of points) {
       if (Math.hypot(p.x - x, p.y - y) < Math.hypot(closest.x - x, closest.y - y)) closest = p;
     }
-    if (Math.hypot(closest.x - x, closest.y - y) < 10) {
+    if (Math.hypot(closest.x - x, closest.y - y) < Math.max(10, closest.r + 3)) {
       showTip(eventTipHtml(closest.e), event);
       canvas.style.cursor = 'pointer';
     } else {
@@ -399,7 +400,7 @@ function setupAtlas() {
     const rect = canvas.getBoundingClientRect();
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
-    const hit = points.find(p => Math.hypot(p.x - x, p.y - y) < 9);
+    const hit = [...points].reverse().find(p => Math.hypot(p.x - x, p.y - y) < Math.max(9, p.r + 2));
     if (hit) showEvent(hit.e, false);
   });
 
@@ -453,6 +454,16 @@ function drawHistogram() {
   svg.append('text').attr('class', 'axis-title').attr('x', (w + m.l) / 2).attr('y', h - 6)
     .attr('text-anchor', 'middle')
     .text(w < 450 ? 'Estimated energy (kt), log scale' : 'Estimated energy (kt of TNT), log scale');
+
+  // annotations: where most events are, and where Chelyabinsk sits
+  const smallShare = events.filter(e => e.energy < 1).length / events.length;
+  svg.append('text').attr('class', 'annotation note-dark').attr('x', w - m.r).attr('y', m.t + 18)
+    .attr('text-anchor', 'end').text(fmtPct(smallShare) + ' of events are below 1 kt');
+  const biggest = d3.greatest(events, e => e.energy);
+  svg.append('text').attr('class', 'annotation').attr('x', x(biggest.energy) + 2).attr('y', y(0) - 26)
+    .attr('text-anchor', 'end').text('Chelyabinsk, ' + fmtEnergy(biggest.energy) + ' kt');
+  svg.append('line').attr('x1', x(biggest.energy)).attr('x2', x(biggest.energy))
+    .attr('y1', y(0) - 20).attr('y2', y(0)).attr('stroke', RED).attr('stroke-width', 2);
 
   const line = svg.append('line').attr('y1', m.t).attr('y2', h - m.b)
     .attr('stroke', RED).attr('stroke-width', 1.5).attr('stroke-dasharray', '4 3');
@@ -568,15 +579,22 @@ function drawScatter() {
 
 // ---------- events per year ----------
 
+let annualMode = 'count';
+
 function drawAnnual() {
+  const byEnergy = annualMode === 'energy';
   const w = chartWidth('#annual', 840);
-  const h = 280;
-  const m = { l: 36, r: 12, t: 20, b: 46 };
+  const h = 290;
+  const m = { l: 44, r: 12, t: 34, b: 46 };
   const svg = makeSvg('#annual', w, h);
 
-  const data = d3.range(1988, 2026).map(year => ({ year: year, n: events.filter(e => e.year === year).length }));
+  const data = d3.range(1988, 2026).map(year => {
+    const inYear = events.filter(e => e.year === year);
+    return { year: year, n: inYear.length, kt: d3.sum(inYear, e => e.energy) };
+  });
+  const value = d => byEnergy ? d.kt : d.n;
   const x = d3.scaleBand().domain(data.map(d => d.year)).range([m.l, w - m.r]).padding(0.2);
-  const y = d3.scaleLinear().domain([0, d3.max(data, d => d.n)]).nice().range([h - m.b, m.t]);
+  const y = d3.scaleLinear().domain([0, d3.max(data, value)]).nice().range([h - m.b, m.t]);
 
   svg.append('g').attr('class', 'grid').attr('transform', 'translate(' + m.l + ',0)')
     .call(d3.axisLeft(y).ticks(4).tickSize(-(w - m.l - m.r)).tickFormat(''));
@@ -586,21 +604,44 @@ function drawAnnual() {
   const bars = svg.selectAll('.bar').data(data).join('rect')
     .attr('class', 'bar')
     .attr('x', d => x(d.year))
-    .attr('y', d => y(d.n))
+    .attr('y', d => y(value(d)))
     .attr('width', x.bandwidth())
-    .attr('height', d => y(0) - y(d.n))
+    .attr('height', d => y(0) - y(value(d)))
     .attr('fill', d => d.year === 2013 ? RED : BLUE)
     .attr('tabindex', 0)
     .attr('role', 'img')
-    .attr('aria-label', d => d.year + ': ' + d.n + ' reported events');
-  addTip(bars, d => '<strong>' + d.year + '</strong><br>' + d.n + ' reported events' +
+    .attr('aria-label', d => d.year + ': ' + d.n + ' reported events, ' + fmtEnergy(d.kt) + ' kt total estimated energy');
+  addTip(bars, d => '<strong>' + d.year + '</strong><br>' + d.n + ' reported events<br>' +
+    fmtEnergy(d.kt) + ' kt total estimated energy' +
     (d.year === 1988 ? '<br>The record starts in April' : ''));
+
+  // label the 2013 bar
+  const y2013 = data.find(d => d.year === 2013);
+  const cx2013 = x(2013) + x.bandwidth() / 2;
+  svg.append('line').attr('x1', cx2013).attr('x2', cx2013).attr('y1', m.t - 12).attr('y2', y(value(y2013)) - 1)
+    .attr('stroke', RED).attr('stroke-width', 1);
+  svg.append('text').attr('class', 'annotation')
+    .attr('x', cx2013).attr('y', m.t - 16).attr('text-anchor', 'middle').text('2013: Chelyabinsk');
 
   svg.append('g').attr('transform', 'translate(0,' + (h - m.b) + ')')
     .call(d3.axisBottom(x).tickValues([1988, 1995, 2000, 2005, 2010, 2015, 2020, 2025]).tickSizeOuter(0));
   svg.append('text').attr('class', 'axis-title').attr('x', (m.l + w - m.r) / 2).attr('y', h - 6)
     .attr('text-anchor', 'middle').text('Year of peak brightness (UTC)');
-  svg.append('text').attr('class', 'axis-title').attr('x', m.l).attr('y', 10).text('Reported events');
+  svg.append('text').attr('class', 'axis-title').attr('x', m.l).attr('y', 10)
+    .text(byEnergy ? 'Total estimated energy (kt of TNT)' : 'Reported events');
+
+  // sentence under the chart changes with the toggle
+  if (byEnergy) {
+    const ranked = [...data].sort((a, b) => b.kt - a.kt);
+    $('#annual-text').textContent = 'In 2013 the events added up to ' + fmtEnergy(ranked[0].kt) + ' kt, which is ' +
+      fmtPct(ranked[0].kt / totalEnergy) + ' of all the energy in the record. The next highest year was ' +
+      ranked[1].year + ' at ' + fmtEnergy(ranked[1].kt) + ' kt. Chelyabinsk alone is ' +
+      fmtPct(d3.max(events, e => e.energy) / ranked[0].kt) + ' of the energy in 2013.';
+  } else {
+    const steady = data.filter(d => d.year >= 1994);
+    $('#annual-text').textContent = 'Since 1994 the record has between ' + d3.min(steady, d => d.n) + ' and ' +
+      d3.max(steady, d => d.n) + ' reported events in every year, and 2013 is not unusual by count. Switch to total energy to see how different it looks.';
+  }
 }
 
 // ---------- hemispheres ----------
@@ -669,6 +710,166 @@ function drawMissing(type) {
       'The pattern there only describes the ' + fmtInt(have) + ' events that were measured.';
 }
 
+// ---------- near you ----------
+
+const EARTH_KM = 6371;
+
+const cityList = [
+  { name: 'San Diego, California', lat: 32.72, lon: -117.16 },
+  { name: 'Beijing, China', lat: 39.90, lon: 116.40 },
+  { name: 'Cairo, Egypt', lat: 30.04, lon: 31.24 },
+  { name: 'Cape Town, South Africa', lat: -33.92, lon: 18.42 },
+  { name: 'Chelyabinsk, Russia', lat: 55.15, lon: 61.43 },
+  { name: 'Honolulu, Hawaii', lat: 21.31, lon: -157.86 },
+  { name: 'Lagos, Nigeria', lat: 6.52, lon: 3.38 },
+  { name: 'London, United Kingdom', lat: 51.51, lon: -0.13 },
+  { name: 'Mexico City, Mexico', lat: 19.43, lon: -99.13 },
+  { name: 'Moscow, Russia', lat: 55.75, lon: 37.62 },
+  { name: 'Mumbai, India', lat: 19.08, lon: 72.88 },
+  { name: 'Nairobi, Kenya', lat: -1.29, lon: 36.82 },
+  { name: 'New York, New York', lat: 40.71, lon: -74.01 },
+  { name: 'São Paulo, Brazil', lat: -23.55, lon: -46.63 },
+  { name: 'Sydney, Australia', lat: -33.87, lon: 151.21 },
+  { name: 'Tokyo, Japan', lat: 35.68, lon: 139.69 }
+];
+
+let nearPlace = cityList[0];
+let nearKm = 1000;
+let nearProjection;
+let nearParts = null;
+let nearScale = 1;        // smaller dots when the map is narrow (phones)
+
+function kmFrom(place, e) {
+  return d3.geoDistance([e.lon, e.lat], [place.lon, place.lat]) * EARTH_KM;
+}
+
+function setupNear() {
+  const w = chartWidth('#near-map', 840);
+  const h = Math.round(w * 0.5);
+  nearScale = w < 500 ? 0.65 : 1;
+  const svg = makeSvg('#near-map', w, h);
+  nearProjection = d3.geoEqualEarth().fitExtent([[4, 4], [w - 4, h - 4]], { type: 'Sphere' });
+  const path = d3.geoPath(nearProjection);
+
+  svg.append('path').attr('d', path({ type: 'Sphere' })).attr('fill', OCEAN).attr('stroke', '#8a9aa5');
+  svg.append('path').attr('d', path(d3.geoGraticule10())).attr('fill', 'none').attr('stroke', '#c5d2dc').attr('stroke-width', 0.5);
+  svg.append('path').attr('d', path(landShape)).attr('fill', LAND);
+  svg.append('path').attr('d', path(borderShape)).attr('fill', 'none').attr('stroke', '#fff').attr('stroke-width', 0.5);
+
+  const circle = svg.append('path').attr('class', 'near-circle');
+  const dots = svg.append('g').selectAll('circle').data(located).join('circle')
+    .attr('cx', d => nearProjection([d.lon, d.lat])[0])
+    .attr('cy', d => nearProjection([d.lon, d.lat])[1])
+    .attr('role', 'img')
+    .attr('aria-label', d => eventName(d) + ', ' + d.energy + ' kt');
+  addTip(dots, eventTipHtml);
+  const pin = svg.append('g').attr('class', 'near-pin').attr('pointer-events', 'none');
+  pin.append('circle').attr('r', 6);
+  pin.append('circle').attr('r', 1.8).attr('fill', '#fff');
+
+  // click the map to pick a new place
+  svg.style('cursor', 'crosshair').on('click', event => {
+    const [px, py] = d3.pointer(event, svg.node());
+    const ll = nearProjection.invert([px, py]);
+    if (!ll || !isFinite(ll[0]) || !isFinite(ll[1])) return;
+    const back = nearProjection(ll);
+    if (!back || Math.hypot(back[0] - px, back[1] - py) > 1.5) return;   // clicked outside the map
+    const here = { lon: ll[0], lat: ll[1] };
+    nearPlace = { name: 'the spot you clicked (' + coordText(here) + ')', lat: here.lat, lon: here.lon, custom: true };
+    syncPlaceMenu();
+    updateNear();
+  });
+
+  nearParts = { circle: circle, dots: dots, pin: pin, path: path };
+  updateNear();
+}
+
+function syncPlaceMenu() {
+  const menu = $('#near-place');
+  [...menu.querySelectorAll('[data-custom]')].forEach(o => o.remove());
+  if (nearPlace.custom) {
+    const option = document.createElement('option');
+    option.value = 'custom';
+    option.dataset.custom = 'true';
+    option.textContent = 'Spot you clicked (' + coordText(nearPlace) + ')';
+    menu.appendChild(option);
+    menu.value = 'custom';
+  } else {
+    menu.value = nearPlace.name;
+  }
+}
+
+function updateNear() {
+  if (!nearParts) return;
+  const { circle, dots, pin, path } = nearParts;
+  const km = nearKm;
+
+  circle.attr('d', path(d3.geoCircle().center([nearPlace.lon, nearPlace.lat]).radius(km / EARTH_KM * 180 / Math.PI)()));
+  const pos = nearProjection([nearPlace.lon, nearPlace.lat]);
+  pin.attr('transform', 'translate(' + pos[0] + ',' + pos[1] + ')');
+
+  const inside = located.filter(e => kmFrom(nearPlace, e) <= km);
+  const isInside = new Set(inside.map(e => e.id));
+  dots
+    .attr('class', d => isInside.has(d.id) ? 'in' : 'out')
+    .attr('r', d => isInside.has(d.id) ? dotRadius(d.energy) * nearScale : nearScale * 2)
+    .attr('fill', d => isInside.has(d.id) ? energyColor(d.energy) : '#7f95a6')
+    .attr('fill-opacity', d => isInside.has(d.id) ? 0.95 : 0.55)
+    .attr('stroke', d => isInside.has(d.id) ? 'rgba(0,0,0,0.6)' : 'none')
+    .attr('tabindex', d => isInside.has(d.id) ? 0 : null);
+  // events inside the circle are drawn last so they stay on top
+  dots.filter(d => isInside.has(d.id)).raise();
+  pin.raise();
+
+  $('#near-radius-value').textContent = fmtInt(km) + ' km';
+
+  const share = (1 - Math.cos(km / EARTH_KM)) / 2;   // share of Earth's surface inside the circle
+  const expected = located.length * share;
+  const pct1 = d3.format('.1%');
+
+  if (inside.length === 0) {
+    $('#near-text').textContent = 'No fireballs in the record were brightest within ' + fmtInt(km) + ' km of ' +
+      nearPlace.name + '. That does not mean none happened there, because the record leaves out a lot.';
+  } else {
+    const sum = d3.sum(inside, e => e.energy);
+    const big = d3.greatest(inside, e => e.energy);
+    const lead = 'Within <strong>' + fmtInt(km) + ' km</strong> of ' + nearPlace.name + ', ';
+    if (inside.length === 1) {
+      $('#near-text').innerHTML = lead + '<strong>1</strong> fireball was detected since 1988. It released an estimated <strong>' +
+        fmtEnergy(big.energy) + ' kt</strong> on ' + fmtDate(new Date(big.id + 'Z')) + '.';
+    } else {
+      $('#near-text').innerHTML = lead + '<strong>' + inside.length + '</strong> fireballs were detected since 1988. ' +
+        'Together they released an estimated <strong>' + fmtEnergy(sum) + ' kt</strong>. The largest was ' +
+        fmtEnergy(big.energy) + ' kt on ' + fmtDate(new Date(big.id + 'Z')) + ', and it makes up <strong>' +
+        fmtPct(big.energy / sum) + '</strong> of the energy inside this circle.';
+    }
+  }
+  $('#near-compare').textContent = 'This circle covers ' + pct1(share) + ' of the Earth\'s surface. If all ' +
+    fmtInt(located.length) + ' located events were spread evenly, it would hold about ' + expected.toFixed(1) + '.';
+}
+
+function setupNearControls() {
+  const menu = $('#near-place');
+  d3.select(menu).selectAll('option').data(cityList).join('option')
+    .attr('value', d => d.name).text(d => d.name);
+  menu.value = nearPlace.name;
+
+  menu.addEventListener('change', () => {
+    nearPlace = cityList.find(c => c.name === menu.value) || nearPlace;
+    syncPlaceMenu();
+    updateNear();
+  });
+  $('#near-radius').addEventListener('input', event => {
+    nearKm = +event.target.value;
+    updateNear();
+  });
+  $('#near-chely').addEventListener('click', () => {
+    nearPlace = cityList.find(c => c.name.startsWith('Chelyabinsk'));
+    syncPlaceMenu();
+    updateNear();
+  });
+}
+
 // ---------- other controls ----------
 
 function setupControls() {
@@ -681,6 +882,14 @@ function setupControls() {
   });
 
   $('#scatter-zoom').addEventListener('change', () => { hideTip(); drawScatter(); });
+
+  $$('input[name=annual-mode]').forEach(radio => {
+    radio.addEventListener('change', () => {
+      annualMode = radio.value;
+      hideTip();
+      drawAnnual();
+    });
+  });
 
   $$('input[name=coverage]').forEach(radio => {
     radio.addEventListener('change', () => drawMissing(radio.value));
@@ -709,8 +918,35 @@ function setupControls() {
       drawScatter();
       drawAnnual();
       drawHemispheres();
+      setupNear();
     }, 120);
   });
+}
+
+// ---------- size key and demo video ----------
+
+function drawSizeKey() {
+  const sizes = [1, 10, 100];
+  const svg = d3.select('#size-key').append('svg').attr('width', 230).attr('height', 34);
+  let x = 4;
+  sizes.forEach(kt => {
+    const r = dotRadius(kt);
+    svg.append('circle').attr('cx', x + r).attr('cy', 17).attr('r', r)
+      .attr('fill', energyColor(kt)).attr('stroke', 'rgba(0,0,0,0.5)').attr('stroke-width', 0.6);
+    svg.append('text').attr('x', x + 2 * r + 5).attr('y', 21).attr('class', 'size-label').text(kt + ' kt');
+    x += 2 * r + 52;
+  });
+}
+
+// the YouTube video ID goes in the data-youtube-id attribute of the #video section in index.html
+function setupVideo() {
+  const section = $('#video');
+  const id = (section.dataset.youtubeId || '').trim();
+  if (!id) return;
+  $('#video-frame').src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id);
+  $('#video-link').href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(id);
+  section.hidden = false;
+  $('#nav-video').hidden = false;
 }
 
 // ---------- start ----------
@@ -727,10 +963,27 @@ async function init() {
     landShape = topojson.feature(world, world.objects.land);
     borderShape = topojson.mesh(world, world.objects.countries, (a, b) => a !== b);
 
+    // dot area follows estimated energy (with a minimum size so small events stay visible)
+    dotRadius = d3.scaleSqrt().domain([0, d3.max(events, e => e.energy)]).range([2.2, 13]).clamp(true);
+
     // numbers used in the text
     const small = events.filter(e => e.energy < 1).length;
+    const largest = d3.max(events, e => e.energy);
+    const top5 = d3.sum([...events].sort((a, b) => b.energy - a.energy).slice(0, 5), e => e.energy);
+    const atLeast1 = events.filter(e => e.energy >= 1);
     $('#small-share').textContent = fmtPct(small / events.length);
-    $('#largest-share').textContent = fmtPct(d3.max(events, e => e.energy) / totalEnergy);
+    $('#largest-share').textContent = fmtPct(largest / totalEnergy);
+    $('#hook-energy').textContent = fmtEnergy(largest);
+    $('#tk-largest').textContent = fmtPct(largest / totalEnergy);
+    $('#tk-top5').textContent = fmtPct(top5 / totalEnergy);
+    $('#tk-small').textContent = fmtPct(small / events.length);
+    $('#tk-noloc').textContent = fmtPct((events.length - located.length) / events.length);
+    $('#tk-noalt').textContent = fmtPct(events.filter(e => e.alt === null).length / events.length);
+    $('#tk-count').textContent = fmtInt(atLeast1.length);
+    $('#tk-share').textContent = fmtPct(d3.sum(atLeast1, e => e.energy) / totalEnergy);
+
+    setupVideo();
+    drawSizeKey();
 
     $('#load-status').hidden = true;
     setupAtlas();
@@ -740,6 +993,8 @@ async function init() {
     drawAnnual();
     drawHemispheres();
     drawMissing('location');
+    setupNearControls();
+    setupNear();
     setupControls();
     document.documentElement.dataset.ready = 'true';
   } catch (err) {
