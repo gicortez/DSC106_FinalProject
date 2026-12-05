@@ -80,7 +80,7 @@ input[type=radio], input[type=checkbox] { accent-color: var(--blue); }
 .legend-labels span:first-child { transform: none; }
 #size-key { margin-top: 4px; }
 #size-key svg { display: block; overflow: visible; }
-.size-label { font-size: 12px; fill: #555; }
+.size-label { font-size: 13px; fill: #555; }
 
 .time-controls { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 10px; align-items: center; }
 .time-controls label { grid-column: 1 / -1; }
@@ -93,7 +93,7 @@ input[type=radio], input[type=checkbox] { accent-color: var(--blue); }
 /* charts */
 .chart { margin: 8px 0; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
-.chart text { font-family: inherit; font-size: 12px; fill: #444; }
+.chart text { font-family: inherit; font-size: 13px; fill: #444; }
 .chart .domain { stroke: #888; }
 .chart .tick line { stroke: #888; }
 .chart .grid line { stroke: #e3e3e3; }
